@@ -19,14 +19,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p block-puzzle
-          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/XXEju1CP4T?v=3"
+          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/zUMFc8LXqv?v=4"
           curl -fsSL --retry 3 -o block-puzzle/game-i18n.js "https://aka.doubaocdn.com/s/4un0Sibyai"
           curl -fsSL --retry 3 -o block-puzzle/messages.js "https://aka.doubaocdn.com/s/8QIxgKDhSs"
           ls -la block-puzzle
           sha256sum block-puzzle/index.html
           test -s block-puzzle/index.html
-          grep -q "__bpOpenImportBox" block-puzzle/index.html
-          grep -q "importOldBtn" block-puzzle/index.html
+          grep -q "__bpOpenSaveBox" block-puzzle/index.html
 
       - name: Commit files
         run: |
@@ -37,6 +36,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes"
           else
-            git commit -m "Publish block puzzle game (save import)"
+            git commit -m "Publish block puzzle game (GitHub name save loader)"
             git push
           fi
