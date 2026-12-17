@@ -1,0 +1,39 @@
+name: Publish block puzzle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch game files
+        run: |
+          set -euo pipefail
+          mkdir -p block-puzzle
+          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/PVab69GTIq"
+          curl -fsSL --retry 3 -o block-puzzle/game-i18n.js "https://aka.doubaocdn.com/s/4un0Sibyai"
+          curl -fsSL --retry 3 -o block-puzzle/messages.js "https://aka.doubaocdn.com/s/8QIxgKDhSs"
+          ls -la block-puzzle
+          test -s block-puzzle/index.html
+
+      - name: Commit files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add block-puzzle
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Publish block puzzle game"
+            git push
+          fi
