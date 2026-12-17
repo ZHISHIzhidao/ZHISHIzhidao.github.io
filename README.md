@@ -1,2 +1,3 @@
 # ZHISHIzhidao.github.io
-方块拼图 GitHub Pages 站点
+
+Block puzzle game: https://zhishizhidao.github.io/block-puzzle/
