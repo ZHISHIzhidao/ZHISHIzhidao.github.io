@@ -3,14 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script>
-/* === 读档：左下角「输入存档」按钮——输入 GitHub 名字读取 saves/<名字>.json，也兼容粘贴存档码 === */
+/* === 读档：左下角「输入」按钮——输入 GitHub 名字（或粘贴存档码），清掉旧进度后直接进入存档关卡 === */
 (function(){
   function isBp(k){ return k && k.indexOf("bp.") === 0; }
-  function frontierOf(getter){
-    try{ var c = getter("bp.clear"); if (c){ var o = JSON.parse(c); if (o && typeof o.frontier === "number") return o.frontier; } }catch(e){}
-    var l = parseInt(getter("bp.level") || "0", 10);
-    return isNaN(l) ? 0 : l;
-  }
   function decode(s){
     s = String(s || "").trim();
     var m = s.match(/[#?&]migrate=([A-Za-z0-9_-]+)/);
@@ -19,22 +14,73 @@
     while (s.length % 4) s += "=";
     return JSON.parse(decodeURIComponent(escape(atob(s))));
   }
+  function wipeOld(){
+    try{
+      for (var i = localStorage.length - 1; i >= 0; i--){
+        var k = localStorage.key(i);
+        if (isBp(k)) localStorage.removeItem(k);
+      }
+    }catch(e){}
+    try{ sessionStorage.removeItem("bp.autostart"); }catch(e){}
+  }
+  function clearIdb(){
+    return new Promise(function(resolve){
+      var done = false;
+      var fin = function(){ if (!done){ done = true; resolve(); } };
+      setTimeout(fin, 600);
+      try{
+        var r = indexedDB.deleteDatabase("bp.clears");
+        r.onsuccess = fin; r.onerror = fin; r.onblocked = fin;
+      }catch(e){ fin(); }
+    });
+  }
   function apply(data){
     var incoming = {};
     for (var k in data){ if (Object.prototype.hasOwnProperty.call(data,k) && isBp(k)) incoming[k] = String(data[k]); }
     if (!incoming["bp.level"] && !incoming["bp.tower"]) return 0;
-    var oldF = frontierOf(function(k){ return localStorage.getItem(k); });
-    var newF = frontierOf(function(k){ return incoming[k] !== undefined ? incoming[k] : null; });
-    if (oldF > newF) return -1;
+    wipeOld();
     var n = 0;
     for (var k2 in incoming){ localStorage.setItem(k2, incoming[k2]); n++; }
     return n;
   }
+  function enterSave(data){
+    var n = apply(data);
+    if (n <= 0) return false;
+    try{ sessionStorage.setItem("bp.autostart", "1"); }catch(e){}
+    return clearIdb().then(function(){
+      location.replace(location.pathname + location.search);
+      return true;
+    });
+  }
+  // 自动开始：导入后刷新进入游戏，自动点开始，直接跳到存档关卡
+  if (location.hash && location.hash.indexOf("migrate=") < 0){
+    try{ sessionStorage.removeItem("bp.autostart"); }catch(e){}
+  }
+  function autostart(){
+    var on = false;
+    try{ on = sessionStorage.getItem("bp.autostart") === "1"; if (on) sessionStorage.removeItem("bp.autostart"); }catch(e){}
+    window.__bpAutostarted = false;
+    if (!on) return;
+    var tries = 0, t = setInterval(function(){
+      tries++;
+      var btn = document.getElementById("startBtn");
+      var ok = btn && !btn.disabled && window.__bp && window.__bp.G && window.__bp.G.mode === "title";
+      if (ok){
+        clearInterval(t);
+        window.__bpAutostarted = true;
+        btn.click();
+      } else if (tries > 100){ clearInterval(t); }
+    }, 100);
+  }
   var hm = (location.hash || "").match(/migrate=([A-Za-z0-9_-]+)/);
   if (hm){
     try{
-      window.__bpMigrated = apply(decode(hm[1]));
       history.replaceState(null, "", location.pathname + location.search);
+      window.__bpMigrated = apply(decode(hm[1]));
+      if (window.__bpMigrated > 0){
+        try{ sessionStorage.setItem("bp.autostart", "1"); }catch(e){}
+        clearIdb().then(function(){ location.reload(); });
+      }
     }catch(e){ window.__bpMigrateError = String(e); }
     return;
   }
@@ -46,20 +92,18 @@
     val = String(val || "").trim();
     if (!val){ msg("请输入 GitHub 名字"); return; }
     if (/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(val)){
-      msg("正在读取 " + val + " 的存档…");
+      msg("正在进入 " + val + " 的存档…");
       loadByGithubName(val).then(function(data){
-        var n = apply(data);
-        if (n > 0){ location.replace(location.pathname + location.search); }
-        else if (n === -1){ msg("本机进度已经比这份存档更新，无需覆盖"); }
-        else { msg("这个 GitHub 名字下没有可用存档"); }
+        enterSave(data).then(function(ok){ if (!ok) msg("这个 GitHub 名字下没有可用存档"); });
       }).catch(function(){ msg("没有找到 GitHub 名字“" + val + "”的存档"); });
       return;
     }
     try{
       var n2 = apply(decode(val));
-      if (n2 > 0){ location.replace(location.pathname + location.search); }
-      else if (n2 === -1){ msg("本机进度已经比这份存档更新，无需覆盖"); }
-      else { msg("存档码无法识别"); }
+      if (n2 > 0){
+        try{ sessionStorage.setItem("bp.autostart", "1"); }catch(e){}
+        clearIdb().then(function(){ location.replace(location.pathname + location.search); });
+      } else { msg("存档码无法识别"); }
     }catch(e){ msg("请输入 GitHub 名字（字母、数字、短横线），例如 ZHISHIzhidao"); }
   }
   function openBox(){
@@ -69,13 +113,13 @@
     d.setAttribute("style","position:fixed;inset:0;z-index:2147483647;background:rgba(60,40,20,.45);display:flex;align-items:center;justify-content:center;padding:20px;font:600 16px/1.6 system-ui,-apple-system,sans-serif;color:#6b4a2b");
     d.innerHTML =
       '<div style="width:min(92vw,400px);background:#fff7ea;border-radius:20px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px;text-align:center">'+
-        '<div style="font-size:20px">\u8bfb\u53d6\u5b58\u6863 \uD83E\uDDE9</div>'+
-        '<div style="font-weight:400;font-size:13px;color:#8a6a4a">\u8f93\u5165\u4f60\u7684 GitHub \u540d\u5b57\uff08\u4f8b\u5982 ZHISHIzhidao\uff09\uff0c\u5c31\u80fd\u8bfb\u5230\u5bf9\u5e94\u7684\u5b58\u6863</div>'+
+        '<div style="font-size:20px">\u8f93\u5165 GitHub \u540d\u5b57 \uD83E\uDDE9</div>'+
+        '<div style="font-weight:400;font-size:13px;color:#8a6a4a">\u8f93\u5165\u4f60\u7684 GitHub \u540d\u5b57\uff08\u4f8b\u5982 ZHISHIzhidao\uff09\uff0c\u5c31\u76f4\u63a5\u8fdb\u5165\u5bf9\u5e94\u5b58\u6863\u7684\u5173\u5361</div>'+
         '<input id="__impInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub \u540d\u5b57" style="width:100%;box-sizing:border-box;height:46px;border:1.5px solid #ffd8a8;border-radius:12px;padding:0 12px;font:600 16px system-ui,sans-serif;color:#6b4a2b;background:#fff;text-align:center">'+
         '<div id="__impMsg" style="min-height:20px;font-weight:400;font-size:13px;color:#b5651d"></div>'+
         '<div style="display:flex;gap:10px;justify-content:center">'+
           '<button id="__impCancel" type="button" style="flex:1;padding:12px 0;border-radius:999px;border:2px solid #ffc078;background:#fff;color:#b5651d;font:600 15px system-ui,sans-serif">\u53d6\u6d88</button>'+
-          '<button id="__impOk" type="button" style="flex:1;padding:12px 0;border-radius:999px;border:none;background:#ff9f43;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 3px 0 #e0822b">\u8bfb\u53d6\u5b58\u6863</button>'+
+          '<button id="__impOk" type="button" style="flex:1;padding:12px 0;border-radius:999px;border:none;background:#ff9f43;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 3px 0 #e0822b">\u786e\u5b9a</button>'+
         '</div>'+
       '</div>';
     document.body.appendChild(d);
@@ -87,12 +131,10 @@
   }
   window.__bpOpenSaveBox = openBox;
   window.addEventListener("DOMContentLoaded", function(){
-    var hasSave = false;
-    try{ hasSave = localStorage.getItem("bp.level") != null || localStorage.getItem("bp.tower") != null; }catch(e){}
-    window.__bpHasSave = hasSave;
+    autostart();
     var b = document.createElement("button");
-    b.id = "__importOldBtn"; b.type = "button"; b.textContent = "\u8f93\u5165\u5b58\u6863";
-    b.setAttribute("style","position:fixed;left:12px;bottom:112px;z-index:2147483000;padding:9px 16px;border-radius:999px;border:2px solid #ffc078;background:#fff7ea;color:#b5651d;font:600 14px system-ui,-apple-system,sans-serif;box-shadow:0 2px 6px rgba(180,120,60,.25)");
+    b.id = "__importOldBtn"; b.type = "button"; b.textContent = "\u8f93\u5165";
+    b.setAttribute("style","position:fixed;left:12px;bottom:112px;z-index:2147483000;padding:9px 18px;border-radius:999px;border:2px solid #ffc078;background:#fff7ea;color:#b5651d;font:600 14px system-ui,-apple-system,sans-serif;box-shadow:0 2px 6px rgba(180,120,60,.25)");
     b.onclick = openBox;
     document.body.appendChild(b);
   });
