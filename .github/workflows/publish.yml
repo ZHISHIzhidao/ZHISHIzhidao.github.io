@@ -19,11 +19,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p block-puzzle
-          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/PVab69GTIq"
+          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/9KNo7loBY2"
           curl -fsSL --retry 3 -o block-puzzle/game-i18n.js "https://aka.doubaocdn.com/s/4un0Sibyai"
           curl -fsSL --retry 3 -o block-puzzle/messages.js "https://aka.doubaocdn.com/s/8QIxgKDhSs"
           ls -la block-puzzle
           test -s block-puzzle/index.html
+          grep -q "migrate=" block-puzzle/index.html
 
       - name: Commit files
         run: |
