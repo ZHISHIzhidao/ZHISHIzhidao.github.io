@@ -19,14 +19,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p block-puzzle
-          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/auGUFOpVhF?v=5"
+          curl -fsSL --retry 3 -o block-puzzle/index.html "https://aka.doubaocdn.com/s/SL0QYEE2qZ?v=6"
           curl -fsSL --retry 3 -o block-puzzle/game-i18n.js "https://aka.doubaocdn.com/s/4un0Sibyai"
           curl -fsSL --retry 3 -o block-puzzle/messages.js "https://aka.doubaocdn.com/s/8QIxgKDhSs"
           ls -la block-puzzle
           sha256sum block-puzzle/index.html
           test -s block-puzzle/index.html
-          grep -q "__bpOpenSaveBox" block-puzzle/index.html
-          grep -q "z-index:2147483000" block-puzzle/index.html
+          grep -q "__bpAutostarted" block-puzzle/index.html
+          grep -q "deleteDatabase" block-puzzle/index.html
 
       - name: Commit files
         run: |
@@ -37,6 +37,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes"
           else
-            git commit -m "Publish block puzzle game (always-visible save button)"
+            git commit -m "Publish block puzzle game (auto enter saved level)"
             git push
           fi
