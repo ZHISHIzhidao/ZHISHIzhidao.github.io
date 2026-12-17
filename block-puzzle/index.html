@@ -90,10 +90,9 @@
     var hasSave = false;
     try{ hasSave = localStorage.getItem("bp.level") != null || localStorage.getItem("bp.tower") != null; }catch(e){}
     window.__bpHasSave = hasSave;
-    if (hasSave) return;
     var b = document.createElement("button");
     b.id = "__importOldBtn"; b.type = "button"; b.textContent = "\u8f93\u5165\u5b58\u6863";
-    b.setAttribute("style","position:fixed;left:12px;bottom:112px;z-index:99999;padding:9px 16px;border-radius:999px;border:2px solid #ffc078;background:#fff7ea;color:#b5651d;font:600 14px system-ui,-apple-system,sans-serif;box-shadow:0 2px 6px rgba(180,120,60,.25)");
+    b.setAttribute("style","position:fixed;left:12px;bottom:112px;z-index:2147483000;padding:9px 16px;border-radius:999px;border:2px solid #ffc078;background:#fff7ea;color:#b5651d;font:600 14px system-ui,-apple-system,sans-serif;box-shadow:0 2px 6px rgba(180,120,60,.25)");
     b.onclick = openBox;
     document.body.appendChild(b);
   });
