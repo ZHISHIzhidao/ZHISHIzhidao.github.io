@@ -3,25 +3,79 @@
 <head>
 <meta charset="utf-8">
 <script>
-/* === 接收旧版迁移过来的存档（#migrate=...），写入本域名 localStorage 后清掉 hash === */
+/* === 旧存档导入：#migrate=... 自动导入；或点左下角「导入存档」按钮粘贴存档码 === */
 (function(){
-  var m = (location.hash || "").match(/migrate=([A-Za-z0-9_-]+)/);
-  if (!m) return;
-  try{
-    var s = m[1].replace(/-/g,"+").replace(/_/g,"/");
+  function isBp(k){ return k && k.indexOf("bp.") === 0; }
+  function frontierOf(getter){
+    try{ var c = getter("bp.clear"); if (c){ var o = JSON.parse(c); if (o && typeof o.frontier === "number") return o.frontier; } }catch(e){}
+    var l = parseInt(getter("bp.level") || "0", 10);
+    return isNaN(l) ? 0 : l;
+  }
+  function decode(s){
+    s = String(s || "").trim();
+    var m = s.match(/[#?&]migrate=([A-Za-z0-9_-]+)/);
+    if (m) s = m[1];
+    s = s.replace(/-/g,"+").replace(/_/g,"/").replace(/\s+/g,"");
     while (s.length % 4) s += "=";
-    var data = JSON.parse(decodeURIComponent(escape(atob(s))));
-    var hasOwn = localStorage.getItem("bp.level") != null || localStorage.getItem("bp.tower") != null;
+    return JSON.parse(decodeURIComponent(escape(atob(s))));
+  }
+  function apply(data){
+    var incoming = {};
+    for (var k in data){ if (Object.prototype.hasOwnProperty.call(data,k) && isBp(k)) incoming[k] = String(data[k]); }
+    if (!incoming["bp.level"] && !incoming["bp.tower"]) return 0;
+    var oldF = frontierOf(function(k){ return localStorage.getItem(k); });
+    var newF = frontierOf(function(k){ return incoming[k] !== undefined ? incoming[k] : null; });
+    if (oldF > newF) return -1;
     var n = 0;
-    for (var k in data){
-      if (Object.prototype.hasOwnProperty.call(data,k) && k.indexOf("bp.") === 0){
-        if (hasOwn && localStorage.getItem(k) != null) continue;
-        localStorage.setItem(k, data[k]); n++;
-      }
-    }
-    window.__bpMigrated = n;
-    history.replaceState(null, "", location.pathname + location.search);
-  }catch(e){ window.__bpMigrateError = String(e); }
+    for (var k2 in incoming){ localStorage.setItem(k2, incoming[k2]); n++; }
+    return n;
+  }
+  var hm = (location.hash || "").match(/migrate=([A-Za-z0-9_-]+)/);
+  if (hm){
+    try{
+      window.__bpMigrated = apply(decode(hm[1]));
+      history.replaceState(null, "", location.pathname + location.search);
+    }catch(e){ window.__bpMigrateError = String(e); }
+    return;
+  }
+  function openImportBox(){
+    if (document.getElementById("__impBox")) return;
+    var old = document.getElementById("__impBox"); if (old) old.remove();
+    var d = document.createElement("div");
+    d.id = "__impBox";
+    d.setAttribute("style","position:fixed;inset:0;z-index:2147483647;background:rgba(60,40,20,.45);display:flex;align-items:center;justify-content:center;padding:20px;font:600 16px/1.6 system-ui,-apple-system,sans-serif;color:#6b4a2b");
+    d.innerHTML =
+      '<div style="width:min(92vw,420px);background:#fff7ea;border-radius:20px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px;text-align:center">'+
+        '<div style="font-size:20px">\u5bfc\u5165\u65e7\u5b58\u6863 \uD83E\uDDE9</div>'+
+        '<div style="font-weight:400;font-size:13px;color:#8a6a4a">\u628a\u65e7\u9875\u9762\u590d\u5236\u7684\u5b58\u6863\u7801\uff08\u6216\u5e26 #migrate= \u7684\u6574\u6761\u94fe\u63a5\uff09\u7c98\u8d34\u5728\u8fd9\u91cc</div>'+
+        '<textarea id="__impInput" placeholder="\u5728\u6b64\u7c98\u8d34\u5b58\u6863\u7801" style="width:100%;box-sizing:border-box;height:110px;border:1.5px solid #ffd8a8;border-radius:12px;padding:10px;font:12px monospace;color:#6b4a2b;background:#fff;word-break:break-all;resize:none"></textarea>'+
+        '<div style="display:flex;gap:10px;justify-content:center">'+
+          '<button id="__impCancel" type="button" style="flex:1;padding:12px 0;border-radius:999px;border:2px solid #ffc078;background:#fff;color:#b5651d;font:600 15px system-ui,sans-serif">\u53d6\u6d88</button>'+
+          '<button id="__impOk" type="button" style="flex:1;padding:12px 0;border-radius:999px;border:none;background:#ff9f43;color:#fff;font:600 15px system-ui,sans-serif;box-shadow:0 3px 0 #e0822b">\u5bfc\u5165</button>'+
+        '</div>'+
+      '</div>';
+    document.body.appendChild(d);
+    var ta = document.getElementById("__impInput");
+    document.getElementById("__impCancel").onclick = function(){ d.remove(); };
+    document.getElementById("__impOk").onclick = function(){
+      var v = ta.value.trim();
+      if (!v) return;
+      try{
+        var n = apply(decode(v));
+        if (n > 0){ location.replace(location.pathname + location.search); return; }
+        alert(n === -1 ? "\u672c\u673a\u8fdb\u5ea6\u5df2\u7ecf\u6bd4\u65e7\u5b58\u6863\u66f4\u65b0\uff0c\u65e0\u9700\u5bfc\u5165" : "\u5b58\u6863\u7801\u65e0\u6cd5\u8bc6\u522b\uff0c\u8bf7\u5168\u90e8\u590d\u5236\u540e\u518d\u7c98\u8d34");
+      }catch(e){ alert("\u5b58\u6863\u7801\u65e0\u6cd5\u8bc6\u522b\uff0c\u8bf7\u5168\u90e8\u590d\u5236\u540e\u518d\u7c98\u8d34"); }
+    };
+  }
+  window.__bpOpenImportBox = openImportBox;
+  window.addEventListener("DOMContentLoaded", function(){
+    try{ if (localStorage.getItem("bp.level") != null || localStorage.getItem("bp.tower") != null) return; }catch(e){}
+    var b = document.createElement("button");
+    b.id = "__importOldBtn"; b.type = "button"; b.textContent = "\u5bfc\u5165\u5b58\u6863";
+    b.setAttribute("style","position:fixed;left:12px;bottom:112px;z-index:99999;padding:9px 16px;border-radius:999px;border:2px solid #ffc078;background:#fff7ea;color:#b5651d;font:600 14px system-ui,-apple-system,sans-serif;box-shadow:0 2px 6px rgba(180,120,60,.25)");
+    b.onclick = openImportBox;
+    document.body.appendChild(b);
+  });
 })();
 </script>
 <meta name="color-scheme" content="only light">
